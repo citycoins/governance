@@ -15,26 +15,37 @@
 
 ## Introduction
 
-CCIP-027 re-entered the MiamiCoin treasury into Proof of Transfer under PoX-5.
-Rewards now arrive as sBTC, while the burn-to-exit mechanism established by
-CCIP-026 pays in STX. Until those two are connected, sBTC accumulates in the
-rewards treasury and no MIA is retired.
+MIA holders currently have no working way to redeem. The burn-to-exit contract
+from CCIP-026, `ccd013-burn-to-exit-mia`, reads its backing from
+`ccd002-treasury-mia-mining-v3`. CCIP-027 moved that treasury's STX into
+staking, so the contract now sees 0 STX and refuses redemptions. Its fixed
+rate of 1,710 STX per 1,000,000 MIA is also out of date and cannot be changed.
 
-This CCIP proposes to convert the sBTC rewards to STX through a keeperless swap
-vault, route that STX only into a fair order book that lets holders name their
-own exit price, and burn every MIA the book acquires.
+The treasury is staked in Proof of Transfer under PoX-5, the Stacks staking
+mechanism. Its rewards arrive as sBTC, while holders are paid in STX. Until the two are connected, sBTC accumulates in the rewards
+treasury and no MIA is retired.
 
-How a holder exits stays the same. Offers are posted at or below par, the
-cheapest offers fill first, offers may be cancelled at any time, and sellers are
-paid in STX.
+This CCIP connects them. A swap vault converts the sBTC rewards to STX at
+prices checked against independent price feeds, with no operator who can set
+the price or redirect funds. That STX goes only to a new order book where
+holders offer MIA at a price they choose, and every MIA the book buys is
+burned.
 
-Three things change:
+The backing behind each MIA is the STX in the treasury. As of 2026-11-06 there is
+2,042.50 STX per 1,000,000 MIA. The ratio of STX/MIA is referred to as par. Holders may offer MIA at any price up to par.
 
-1. Par is recomputed from the current treasury and supply, which accounts for
+The existing fair book already works this way: offers are posted at or below
+par, the cheapest offers fill first, offers may be cancelled at any time, and
+sellers are paid in STX. Compared with the current setup, four things change:
+
+1. There is no fixed-rate redemption any more. A holder exits by selling into
+   the book at or below par, and offers fill only as staking rewards fund the
+   book.
+2. Par is recomputed from the current treasury and supply, which accounts for
    the MIA already burned.
-2. The DAO is the only buyer. All MIA the book acquires is burned, so there is
+3. The DAO is the only buyer. All MIA the book acquires is burned, so there is
    no settler and no retained spread.
-3. The book is a new contract. Resting offers on the existing book do not
+4. The book is a new contract. Resting offers on the existing book do not
    migrate automatically.
 
 ## Problem Statement
@@ -44,6 +55,13 @@ Three things change:
 CCIP-027 moved 10,241,497.066794 STX from `ccd002-treasury-mia-mining-v3` into
 `ccd014-pox5-staking-mia` and staked it from reward cycle 141 for 96 cycles,
 unlocking at cycle 237. The treasury is intact and earning.
+
+A reward cycle is 2,100 Bitcoin blocks, about two weeks, so cycle 237 begins
+around June 2030. Until then the staked STX itself cannot be paid out to
+holders; only the rewards it earns can. The stake can end earlier only through
+a separate DAO proposal, and anyone can extend it in the meantime (see
+CCIP-027). This is why this proposal pays sellers from rewards and not from the
+treasury.
 
 The reward path is already permissionless:
 
@@ -61,8 +79,8 @@ denominated in.
 
 ### The redemption ratio is stale
 
-`ccd013-burn-to-exit-mia` pays 1710, that is 1,710 STX per 1,000,000 MIA. That
-was correct when it was set. Every exit round since has burned MIA, shrinking
+`ccd013-burn-to-exit-mia` pays 1,710 STX per 1,000,000 MIA. That was correct
+when it was set. Every exit round since has burned MIA, shrinking
 supply while the treasury is untouched, so the true ratio has risen and holders
 redeeming today receive less than their claim is worth.
 
@@ -86,8 +104,8 @@ The figure will move with every burn once this proposal is active, so what
 should be ratified is the formula, not the number above.
 
 The ratio cannot be corrected in place. `ccd013.initialize-redemption` sets
-`redemptions-enabled` permanently and the contract exposes no setter, so 1710 is
-final there. Its treasury reader also still points at
+`redemptions-enabled` permanently and the contract exposes no setter, so 1,710
+STX per 1,000,000 MIA is final there. Its treasury reader also still points at
 `ccd002-treasury-mia-mining-v3`, which CCIP-027 emptied into
 `ccd014-pox5-staking-mia`. It reads 0 STX and would revert with
 `ERR_GETTING_REDEMPTION_BALANCE`. A corrected par therefore needs a new
@@ -131,16 +149,19 @@ rewards flow through this path.
 | `ccd016-swap-vault-mia-v2`        | yes | yes (enabled by this CCIP) | sBTC being sold, STX proceeds |
 | `ccd015-redemption-book-mia-stx`  | yes | no            | STX budget, MIA v2 offered by sellers |
 
-The swap vault is the only contract that gains DAO extension rights. It needs
-them to withdraw sBTC from the rewards treasury. Extension rights are not
+A DAO extension is a contract the DAO has authorized to act on its behalf, for
+example to withdraw from its treasuries. The swap vault is the only contract
+that gains extension rights. It needs them to withdraw sBTC from the rewards
+treasury. Extension rights are not
 limited to one token or one treasury, so the vault's code is part of what is
 being ratified. That code uses the rights only to withdraw sBTC from
 `ccd002-treasury-mia-rewards-v3`.
 
 The book is not an extension. It can spend only what it holds.
 
-Functions marked "DAO" below can be called only by `base-dao` or an enabled
-extension, which in practice means an executed proposal.
+Functions marked "DAO" below can be called only by `base-dao` (the DAO's core
+contract) or an enabled extension, which in practice means an executed
+proposal.
 
 ### The Book: `ccd015-redemption-book-mia-stx`
 
@@ -199,14 +220,15 @@ the formula returns at that moment. A proposal decides **when** par moves,
 never **what** it moves to.
 
 Par is set once at activation. Each later refresh is a separate Direct Execute
-proposal, ideally between rounds when the book has been crossed, so that par
+proposal (approved by the `ccd001-direct-execute` approvers, see Activation), ideally between rounds when the book has been crossed, so that par
 stays fixed while sellers price against it. Offers are checked against par when
 placed and again when crossed, so a refresh never fills an offer above the new
 par.
 
-Each fill burns MIA worth `par * amount` of the treasury while paying only the
-seller's ask. Payment comes from staking rewards, not from the treasury, so the
-treasury `T` is unchanged and only supply `S` shrinks:
+Each MIA burned had a claim of `par` on the treasury, but the seller is paid
+only their ask, and that payment comes from staking rewards, not from the
+treasury. The treasury `T` therefore stays the same while supply `S` shrinks,
+so par rises for every holder who keeps their MIA:
 
 ```
 par_before = T / S           par_after = T / (S - burned)
@@ -220,7 +242,21 @@ into the book at or below par.
 
 ### The Swap Vault: `ccd016-swap-vault-mia-v2`
 
-The vault converts the sBTC rewards to STX and sends the STX to the book.
+The vault converts the sBTC rewards to STX and sends the STX to the book. Nobody can choose the
+price the vault sells at or send the proceeds anywhere other than the book, and
+every sale is checked against two independent price feeds.
+
+Terms used below:
+
+- **mid**: the midpoint BTC/STX price reported by the price feeds.
+- **bp**: basis point, 0.01%.
+- **Pyth Lazer, DIA**: price oracles, services that publish market prices that
+  a contract can verify.
+- **Jing**: an on-chain sBTC/STX order book. Its **smart router** sends a trade
+  to whichever venue pays best: the Jing book or the Bitflow and Velar
+  automated market makers (AMMs, trading pools priced by formula).
+- **sandwich**: a trader buys just before and sells just after someone else's
+  pool trade, profiting from the price move that trade causes.
 
 **Funds in.** sBTC, only from `ccd002-treasury-mia-rewards-v3`.
 
@@ -281,17 +317,15 @@ The swap vault trades on the Jing sBTC/STX market and smart router
 production fair book. CityCoins volume routed through Jing would help
 bootstrap liquidity on that venue.
 
-As a resting maker, the vault pays Jing's 10 bps book fee and collects the
-20 bps taker rebate when a taker fills it. In the liquidation phase the router
+As a resting maker (an order waiting on the book), the vault pays Jing's
+10 bps book fee and collects the 20 bps taker rebate when a taker (the trader
+who fills it) does so. In the liquidation phase the router
 may route to third-party AMMs (Bitflow, Velar).
 
 This is disclosed so the venue choice may be weighed accordingly. The DAO keeps
 the ability to recall sBTC and to replace the vault by proposal.
 
 ## Rationale
-
-The earlier draft of this CCIP left four questions open. They are decided as
-follows, and each can be changed later by proposal.
 
 **Par refresh: formula-locked, timed by proposal.** Par is set at activation
 and refreshed by separate Direct Execute proposals, ideally between rounds. An
@@ -314,7 +348,7 @@ router sales. Funding during an open window joins the batch.
 earlier draft specified a request-for-quote desk, where the price is committed
 before settlement. RFQ needs a market maker to respond to each request, and a
 recovery path if none does. Resting at the oracle mid removes that dependency:
-any taker can fill it, no keeper key exists, and no caller can choose the
+any taker can fill it, no keeper key (privileged operator) exists, and no caller can choose the
 price. A plain AMM swap of predictable size on a predictable schedule invites
 front-running, the failure the fair order book removes from the redemption
 side, so AMM pools are used only after the window, in capped chunks, behind an
@@ -342,12 +376,15 @@ and repost. Nothing migrates automatically.
 
 ## Activation
 
-Execution through `ccd001-direct-execute` with 3 of 5 approver signals because this proposal is the continuation of CCIP-026 after CCIP-027.
+Execution through `ccd001-direct-execute` with 3 of 5 approver signals, because
+this proposal continues CCIP-026 after CCIP-027.
 
 No tokenholder vote is held. The approver set, threshold and sunset of
 `ccd001-direct-execute` are not changed.
 
-Activation enables the swap vault as an extension and allows to move sBTC from the MIA rewards treasury. It also sets launch parameters for the vault and the book.
+Activation enables the swap vault as an extension, which allows it to move sBTC
+from the MIA rewards treasury. It also sets launch parameters for the vault and
+the book.
 
 Activation does not move any funds and performs no swap.
 
@@ -390,7 +427,8 @@ vault calls need a fresh signed Pyth Lazer update.
 ## Related Work
 
 The order book mechanism has been running in production against
-`ccd013-burn-to-exit-mia` since cycle 138. Lifetime figures as of 2026-08-13:
+`ccd013-burn-to-exit-mia` since cycle 138. Lifetime figures as of 2026-08-13
+(the first measurement; not remeasured on 2026-11-06):
 
 | Metric                       | Value             |
 | ---------------------------- | ----------------- |
@@ -421,12 +459,12 @@ Pull request: [citycoins/protocol#92](https://github.com/citycoins/protocol/pull
 
 Verification in the pull request:
 
-- 8 Clarinet SDK integration cases for activation (`npm run test:ccip028`)
-- Mainnet-fork (stxer) runs against the live DAO, Direct Execute, tokens and
-  Jing contracts, including a full activation with simulated signals from three of the real approver
-  principals followed by fund, place, reclaim, router swap, fuel, cross and
+- 8 Clarinet SDK (Clarity test framework) integration cases for activation (`npm run test:ccip028`)
+- Mainnet-fork (stxer) simulations against the live DAO, Direct Execute, tokens
+  and Jing contracts, including a full activation with simulated signals from
+  three of the real approver principals followed by fund, place, reclaim, router swap, fuel, cross and
   burn (47/47 checks)
-- Rendezvous invariant runs for the book and vault
+- Rendezvous (property-based fuzzing) invariant runs for the book and vault
 - Several prior aibtc audit bounties on the book and vault, with findings and
   verdicts recorded in `contracts/extensions/README-ccd016-swap-vault-v2.md`.
   An audit bounty on the exact pull request is open until 2026-11-19.
