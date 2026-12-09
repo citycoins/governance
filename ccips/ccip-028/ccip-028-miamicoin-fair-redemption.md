@@ -447,24 +447,38 @@ replaces the settler with the DAO and burns everything.
 
 ## Reference Implementation
 
-Pull request: [citycoins/protocol#92](https://github.com/citycoins/protocol/pull/92)
+The contracts were written and reviewed in
+[citycoins/protocol#92](https://github.com/citycoins/protocol/pull/92) by Rapha.
+That pull request is the main work: the design, the contracts, the audit
+bounties and the review history are there.
+
+For easier deployment, the three contracts, their tests and simulations were
+copied into a standalone repository,
+[citycoins/ccip028](https://github.com/citycoins/ccip028). It holds the exact
+bytes to deploy, pinned by SHA-256 in `tests/source-hashes.json`:
 
 - `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
-  (SHA-256 `b3526d4ce89e615108c1b6781bf67b6f8354e3880adb404883a30fbdd36ec65f`)
+  (SHA-256 `06d81b882c6b07a73564978e07d6f65151e80300af38f49ae7b9090a55306a79`)
 - `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
-  (SHA-256 `ac0c305f8bfcfd9f210fb37cba6e1f4d61a26ad40ed7ca4792beca948778502e`)
+  (SHA-256 `c300ab4a58395cb9564aaaa7c4388314154684d7c00a1b353a7dd23534074601`)
 - `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
+  (SHA-256 `3512c08bb918b29ccb06ed8610b042eb63219f0ce9e315a75750bf250b560a3a`)
 - `README-ccip028-activation.md`: deployment order, approver call and
   operational call sequence
 
-Verification in the pull request:
+All three deploy as Clarity 7 (Epoch 4.1, from Bitcoin block 979,500).
 
-- 8 Clarinet SDK (Clarity test framework) integration cases for activation (`npm run test:ccip028`)
-- Mainnet-fork (stxer) simulations against the live DAO, Direct Execute, tokens
-  and Jing contracts, including a full activation with simulated signals from
-  three of the real approver principals followed by fund, place, reclaim, router swap, fuel, cross and
-  burn (47/47 checks)
-- Rendezvous (property-based fuzzing) invariant runs for the book and vault
-- Several prior aibtc audit bounties on the book and vault, with findings and
-  verdicts recorded in `contracts/extensions/README-ccd016-swap-vault-v2.md`.
-  An audit bounty on the exact pull request is open until 2026-11-19.
+Verification in the repository:
+
+- 82 Clarinet SDK (Clarity test framework) cases on the pinned sources, 12 of
+  them for activation through the real DAO, Direct Execute and rewards
+  treasury (`npm test`)
+- Mainnet-fork (stxer) simulations against the live DAO, Direct Execute,
+  tokens, Jing market and router: 21 runs, 1,567/1,567 checks, including a
+  full activation with simulated signals from three of the real approver
+  principals followed by fund, place, reclaim, router swap, fuel, cross and
+  burn (49/49 checks)
+- Rendezvous (property-based fuzzing) invariant and property runs for the
+  book and vault
+- Several aibtc audit bounties on the book and vault; findings and verdicts
+  are recorded in citycoins/protocol#92.
