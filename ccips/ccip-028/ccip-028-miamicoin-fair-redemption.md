@@ -295,12 +295,12 @@ batch.
 | `jing-place`         | anyone | During the window: rests the vault's sBTC on the Jing book at mid + 1 bp. |
 | `jing-reclaim`       | anyone | After the window: returns sBTC from the Jing market to the vault. |
 | `router-swap`        | anyone | After the window: sells one chunk through the smart router at the floor. |
-| `fuel-fair-book`     | anyone | Sends the vault's STX, minus the oracle-fee reserve, to the book. |
+| `fuel-fair-book`     | anyone | Sends the vault's STX to the book, keeping back up to the Pyth fee budget. |
 | `close-batch`        | anyone | Clears the batch clock once the vault is empty. |
 | `dao-recall-sbtc`    | DAO    | Returns all sBTC held by the vault to the rewards treasury. |
 | `dao-reclaim`        | DAO    | Returns sBTC from the Jing market to the vault at any time. |
 | `jing-refloor`, `jing-take`, `router-swap-split`, `router-swap-split-dia` | DAO | Manual selling tools, including an emergency mode priced from DIA only. All prices stay oracle-bound. |
-| `set-*`              | DAO    | Changes window, leeway, slippage, chunk size, spread, DIA band, cooldown and oracle-fee reserve, each within a hard-coded maximum. |
+| `set-*`              | DAO    | Changes window, leeway, slippage, chunk size, spread, DIA band, cooldown and Pyth fee budget, each within a hard-coded maximum. |
 
 **Front-running exposure.** The resting ask fills at the oracle mid and cannot
 be sandwiched. Router sales do touch AMM pools. The floor caps what a sandwich
@@ -402,17 +402,17 @@ the proposal:
    so this step only confirms it.
 4. Sets the swap vault's launch parameters:
 
-   | Setting                      | Value                       |
-   | ---------------------------- | --------------------------- |
-   | Batch window                 | 288 Bitcoin blocks          |
-   | Leeway for the resting ask   | 10% below the mid           |
-   | Router floor                 | 1% below the mid            |
-   | Router chunk                 | 0.01 sBTC                   |
-   | Resting ask spread           | 1 bp above the mid          |
-   | Pyth / DIA agreement band    | 10%                         |
-   | Router cooldown              | 1 Bitcoin block             |
-   | Emergency DIA-only floor     | 10% below the DIA rate      |
-   | Oracle-fee reserve           | 0 STX                       |
+   | Setting                                            | Value                                                                   |
+   | -------------------------------------------------- | ----------------------------------------------------------------------- |
+   | Batch window                                       | 288 Bitcoin blocks                                                      |
+   | Lowest price for the resting ask                   | 10% below the mid at placement                                          |
+   | Router floor                                       | 1% below the mid                                                        |
+   | Router chunk                                       | 0.01 sBTC                                                               |
+   | Resting ask spread                                 | 1 bp above the mid                                                      |
+   | Pyth / DIA agreement band                          | 10%                                                                     |
+   | Router cooldown                                    | 1 Bitcoin block                                                         |
+   | Emergency DIA-only floor                           | 10% below the DIA rate (if DIA fails: half the Jing RFQ's native price) |
+   | Pyth fee budget per sale (kept back from the book) | 0 STX                                                                   |
 
 5. Sets the book's minimum offer to 100,000 MIA.
 6. Sets par from the formula (2,042.50 STX per 1,000,000 MIA as measured on
