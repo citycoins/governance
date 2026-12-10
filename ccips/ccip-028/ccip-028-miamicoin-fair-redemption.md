@@ -200,7 +200,8 @@ against eligible offers stays in the book until such offers arrive.
 | `set-min-deposit` | DAO  | Sets the minimum offer size. |
 
 **Limits.** At most 50 offers and one offer per address. Each offer is between
-the minimum (100,000 MIA at activation) and 10,000,000 MIA. When the book is
+the minimum (10,000 MIA at activation, which about 44% of MIA v2 holder
+wallets meet, against 24% at 100,000 MIA) and 10,000,000 MIA. When the book is
 full, a new offer must be cheaper per MIA than the worst resting offer, and the
 worst offer is refunded to its owner. Only MIA v2 is accepted. Par counts v1
 supply as well, so v1 holders must convert to v2 before offering.
@@ -414,7 +415,7 @@ the proposal:
    | Emergency DIA-only floor                           | 10% below the DIA rate (if DIA fails: half the Jing RFQ's native price) |
    | Pyth fee budget per sale (kept back from the book) | 0 STX                                                                   |
 
-5. Sets the book's minimum offer to 100,000 MIA.
+5. Sets the book's minimum offer to 10,000 MIA.
 6. Sets par from the formula (2,042.50 STX per 1,000,000 MIA as measured on
    2026-11-06; the value at execution applies).
 7. Unpauses the book.
@@ -462,7 +463,7 @@ bytes to deploy, pinned by SHA-256 in `tests/source-hashes.json`:
 - `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
   (SHA-256 `c300ab4a58395cb9564aaaa7c4388314154684d7c00a1b353a7dd23534074601`)
 - `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
-  (SHA-256 `3512c08bb918b29ccb06ed8610b042eb63219f0ce9e315a75750bf250b560a3a`)
+  (SHA-256 `bd21cc2ce734ac20ec010141d50d48b468ecde9184c029b86bb682f28da93f16`)
 - `README-ccip028-activation.md`: deployment order, approver call and
   operational call sequence
 
@@ -474,10 +475,10 @@ Verification in the repository:
   them for activation through the real DAO, Direct Execute and rewards
   treasury (`npm test`)
 - Mainnet-fork (stxer) simulations against the live DAO, Direct Execute,
-  tokens, Jing market and router: 21 runs, 1,567/1,567 checks, including a
+  tokens, Jing market and router: 21 runs, 1,568/1,568 checks, including a
   full activation with simulated signals from three of the real approver
   principals followed by fund, place, reclaim, router swap, fuel, cross and
-  burn (49/49 checks)
+  burn (50/50 checks)
 - Rendezvous (property-based fuzzing) invariant and property runs for the
   book and vault
 - Several aibtc audit bounties on the book and vault; findings and verdicts
