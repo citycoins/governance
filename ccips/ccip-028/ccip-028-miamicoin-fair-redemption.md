@@ -56,66 +56,44 @@ Compared with the current setup, five things change:
 
 ## Problem Statement
 
-### The rewards cannot reach the redemption mechanism
+### The rewards cannot reach holders
 
-CCIP-027 moved 10,241,497.066794 STX from `ccd002-treasury-mia-mining-v3` into
-`ccd014-pox5-staking-mia` and staked it from reward cycle 141 for 96 cycles,
-unlocking at cycle 237. The treasury is intact and earning.
+CCIP-027 staked the treasury: 10,241,497.066794 STX moved from
+`ccd002-treasury-mia-mining-v3` into `ccd014-pox5-staking-mia`, locked until
+reward cycle 237 (around June 2030) unless a later DAO proposal ends it
+earlier. Until then only the staking rewards can be paid out to holders.
 
-A reward cycle is 2,100 Bitcoin blocks, about two weeks, so cycle 237 begins
-around June 2030. Until then the staked STX itself cannot be paid out to
-holders; only the rewards it earns can. The stake can end earlier only through
-a separate DAO proposal, and anyone can extend it in the meantime (see
-CCIP-027). This is why this proposal pays sellers from rewards and not from the
-treasury.
-
-The reward path is already permissionless:
+The rewards already reach the DAO without anyone's permission:
 
 ```
 pox-5 -> ccd014-pox5-staking-mia -> forward-rewards -> ccd002-treasury-mia-rewards-v3
 ```
 
-`forward-rewards` takes no arguments, may be called by anyone, and sweeps the
-full sBTC balance. CCIP-027 additionally called `set-allowed` for `sbtc-token` on
-the rewards treasury, with the stated intent that a future proposal would
-withdraw it. This is that proposal.
-
-What is missing is the conversion from sBTC to the STX the redemption ratio is
-denominated in.
+But they arrive as sBTC, and holders are paid in STX. Nothing converts one to
+the other. CCIP-027 allowed sBTC on the rewards treasury so that a later
+proposal could withdraw it. This is that proposal.
 
 ### The redemption ratio is stale
 
-`ccd013-burn-to-exit-mia` pays 1,710 STX per 1,000,000 MIA. That was correct
-when it was set. Every exit round since has burned MIA, shrinking
-supply while the treasury is untouched, so the true ratio has risen and holders
-redeeming today would receive less than their claim is worth.
+`ccd013-burn-to-exit-mia` pays a fixed 1,710 STX per 1,000,000 MIA. Every
+redemption since it was set has burned MIA while the treasury stayed the same,
+so each remaining MIA is now backed by more. Measured on 2026-11-06 (Bitcoin
+block 974,810):
 
-Measured on-chain on 2026-11-06 (Stacks block 9,427,614, Bitcoin block 974,810):
+| Input                                | Value                    |
+| ------------------------------------ | ------------------------ |
+| MIA v1 + v2 supply                   | 5,014,205,754.491373 MIA |
+| Treasury (mining treasury + staked)  | 10,241,497.066794 STX    |
+| Ratio by the DAO's formula           | 2,042.50 STX per 1M MIA  |
+| Ratio paid by ccd013                 | 1,710 STX per 1M MIA     |
 
-| Input                                     | Value                         |
-| ----------------------------------------- | ----------------------------- |
-| MIA v1 supply                             | 260,130,901 MIA               |
-| MIA v2 supply                             | 4,754,074,853.491373 MIA      |
-| Combined supply                           | 5,014,205,754.491373 MIA      |
-| `ccd002-treasury-mia-mining-v3`           | 0 STX                         |
-| `ccd014-pox5-staking-mia` (locked)        | 10,241,497.066794 STX         |
-| Treasury, total                           | 10,241,497.066794 STX         |
-| Ratio by the DAO's formula                | 2,042.50 STX per 1M MIA       |
-| Ratio currently paid by ccd013            | 1,710 STX per 1M MIA          |
+Holders are paid 19.4% less than the formula gives. The figure moves with
+every burn, so what should be ratified is the formula, not the number.
 
-The formula gives 19.4% more than holders are currently paid. The inputs are
-unchanged from the first measurement on 2026-08-13: no MIA has been burned
-since. A mainnet-fork rehearsal on 2026-12-20 computed 2,042.49 STX per
-1,000,000 MIA from the same formula. The figure will move with every burn once
-this proposal is active, so what should be ratified is the formula, not the
-number above.
-
-The ratio cannot be corrected in place. `ccd013.initialize-redemption` sets
-`redemptions-enabled` permanently and the contract exposes no setter, so 1,710
-STX per 1,000,000 MIA is final there. It also pays first come, first served
-from whatever STX the rewards treasury holds. A corrected par therefore needs a
-new contract, not a configuration change, and `ccd013` has to be turned off so
-that STX returned to the rewards treasury is not paid out at the old rate.
+`ccd013` cannot be fixed: its ratio is final once initialized, and it pays
+first come, first served from whatever STX the rewards treasury holds. A
+corrected par needs a new contract, and `ccd013` has to be turned off so that
+STX returned to the rewards treasury is not paid out at the old rate.
 
 ## Specification
 
