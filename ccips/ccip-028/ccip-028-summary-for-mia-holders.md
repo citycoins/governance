@@ -7,21 +7,25 @@ If this summary and the CCIP disagree, the CCIP applies.
 ## In short
 
 - Redeeming MIA through the DAO does not work at the moment.
-- CCIP-028 opens a new way out: you offer your MIA to the DAO at a price you
-  choose, up to a ceiling called par. The DAO buys the cheapest offers
-  first, using the treasury's staking rewards, and burns every MIA it buys.
-- Every burn raises par for those who keep their MIA.
-- There is no fixed redemption rate any more, and fills depend on how many
-  rewards come in.
+- CCIP-028 opens a new way out. You put your MIA in one of 50 price pools,
+  from par down to 51% of par. Once a week the DAO buys MIA from the cheapest
+  pools first, using the treasury's staking rewards, and pays everyone it
+  buys from the same price.
+- The DAO never pays more than par, and there is no limit on how many people
+  can offer MIA. Nobody can push your offer out.
+- Every MIA the DAO buys is burned, except the first 20 million, which pay
+  the two developers. Every burn raises par for those who keep their MIA.
+- There is no fixed redemption rate any more, and how much is bought depends
+  on how many rewards come in.
 
 ## Why a change is needed
 
-The CCIP-026 burn-to-exit contract paid a fixed 1,710 STX per 1,000,000 MIA.
+The CCIP-026 burn-to-exit contract pays a fixed 1,710 STX per 1,000,000 MIA.
 Two things went wrong with it:
 
-1. **It stopped working.** It reads the treasury balance from an account that
-   CCIP-027 emptied when it staked the treasury. It now sees 0 STX and refuses
-   redemptions.
+1. **It stopped working.** It pays out of the STX in the DAO's rewards
+   treasury. Since CCIP-027 staked the treasury, rewards arrive there as sBTC,
+   not STX, so there is nothing for it to pay.
 2. **The rate became too low.** Every redemption burned MIA while the treasury
    stayed the same, so each remaining MIA is now backed by more STX than 1,710
    per million. The rate cannot be changed in that contract.
@@ -29,6 +33,9 @@ Two things went wrong with it:
 The treasury itself, about 10.24 million STX, is staked and locked until
 around June 2030. Only the staking rewards, which arrive as sBTC, can be used
 to pay holders before then.
+
+CCIP-028 turns the old contract off, so the new book is the only way to
+redeem.
 
 ## What par is
 
@@ -43,6 +50,33 @@ set from the figures at that moment. After that, par changes only when a later
 DAO proposal refreshes it, and a refresh always uses the same formula. Nobody
 can choose the number.
 
+## How the weekly auction works
+
+There are 50 pools. Pool 0 asks par, pool 1 asks 99% of par, and so on down
+to pool 49 at 51% of par. At par of 2,042.50 STX per million, for example:
+
+| Pool | Price          | STX per 1,000,000 MIA |
+| ---- | -------------- | --------------------- |
+| 0    | par            | 2,042.50              |
+| 5    | 95% of par     | 1,940.38              |
+| 10   | 90% of par     | 1,838.25              |
+| 49   | 51% of par     | 1,041.68              |
+
+Each week (1,008 Bitcoin blocks) has one auction:
+
+1. The STX the book holds is spent on the cheapest pool first, then the next
+   cheapest, and so on, until the STX runs out.
+2. The last pool reached sets the price. **Everyone whose MIA is bought gets
+   that price**, even sellers in cheaper pools. If the STX runs out in the
+   middle of a pool, everyone in that pool sells the same share of their MIA.
+3. You collect your STX with `claim`. Anyone can also claim for you, and a
+   bot is planned that does this after every auction. The STX only ever goes
+   to you.
+
+Because everyone is paid the same price, the best strategy is simple: put
+your MIA in the pool that matches the lowest price you would really accept.
+Watching the book or waiting for the last moment gains you nothing.
+
 ## How to sell your MIA
 
 1. **Cancel any offer on the existing book.** Offers on the current fair book
@@ -50,43 +84,63 @@ can choose the number.
 2. **Convert MIA v1 to v2.** The new book accepts only MIA v2. Use
    `convert-to-v2` on the MIA v2 token contract
    (`SP1H1733V5MZ3SZ9XRW9FKYGEZT0JDGEB8Y634C7R.miamicoin-token-v2`).
-3. **Post one offer.** You choose how much MIA to sell and the total STX you
-   want for it. The rules:
-   - Between 100,000 and 10,000,000 MIA.
-   - The total STX may not be more than par times the amount.
-   - One offer per address, and at most 50 offers on the book.
-4. **Wait for a fill.** When STX arrives in the book, anyone can trigger a
-   round. The cheapest offers, measured in STX per MIA, are filled first. You
-   receive exactly the STX you asked for, and your MIA is burned.
-5. **Change or cancel at any time.** You can lower your price, add MIA, or
-   cancel and get your MIA back, even while the book is paused.
+3. **Deposit into one pool.** The rules:
+   - At least 10,000 MIA, and at most 10,000,000 MIA per deposit.
+   - One position per address, in one pool. You can add more MIA to it later.
+4. **Wait for the auction.** It runs once the week has closed. Anyone can
+   start it, including you.
+5. **Claim your STX.** Your bought MIA is burned (or, for the first 20 million
+   MIA the book ever buys, sent to the developers).
+6. **Change your mind.** You can move to another pool or withdraw your MIA at
+   any time, except in the last day before the auction (see below).
 
 ### Example
 
-You hold 1,000,000 MIA v2. Par is 2,042.50 STX per million, so you may ask
-for up to 2,042.50 STX. You offer 1,000,000 MIA for 1,900 STX.
+You hold 1,000,000 MIA v2 and put it in pool 5 (95% of par, 1,940.38 STX per
+million).
 
-- If the book has enough STX when your offer's turn comes, you receive
-  1,900 STX and your 1,000,000 MIA is burned.
-- If only 950 STX is left when your turn comes, you receive 950 STX for
-  500,000 MIA. The other 500,000 MIA stays on offer for the remaining 950 STX,
-  the same price per MIA.
-- If you had asked for the full 2,042.50 STX, you would be paid more per MIA
-  but filled only after all cheaper offers.
+- The book's STX buys all of pools 49 down to 4, and runs out in pool 3 (97%
+  of par). You sell all your MIA at pool 3's price and receive 1,981.23 STX.
+- The STX runs out in pool 5, your own pool, after buying 40% of it. You sell
+  400,000 MIA for 776.15 STX. The other 600,000 MIA stays in pool 5 for the
+  next week.
+- The STX runs out before it reaches pool 5. Nothing of yours is sold, and
+  your MIA waits for the next week. You can stay, move to a cheaper pool, or
+  withdraw.
 
 ### Things to know
 
-- **Fills are not guaranteed.** The book can spend only the STX that staking
+- **The last day is frozen.** In the last 144 Bitcoin blocks (about a day)
+  before the auction, you can still add MIA or move to a cheaper pool, but you
+  cannot withdraw or move to a more expensive pool. This stops people from
+  showing cheap offers to scare others away and pulling them at the last
+  moment. The freeze ends with the auction, which anyone can start.
+- **Sales are not guaranteed.** The book can spend only the STX that staking
   rewards bring in. The proposal does not estimate how much that will be.
-- **A full book pushes out the most expensive offer.** If 50 offers are
-  resting, a new offer must be cheaper per MIA than the most expensive one,
-  which is then cancelled and its MIA returned to its owner.
-- **A lower par can leave your offer unfilled.** Offers are checked against
-  par again when a round runs. If a refresh lowers par below your price, your
-  offer is skipped until you lower it. Because burns raise par, a refresh will
-  normally move it up.
+- **You are paid weekly.** STX arrives only through the weekly auction, and
+  must be claimed (by you or a bot).
+- **Prices move with par.** Pool prices are a percentage of par. If a later
+  proposal refreshes par, every pool's price moves with it. Because burns
+  raise par, a refresh will normally move prices up.
+- **Pause.** The DAO can pause the book by proposal. While paused there are no
+  deposits and no auctions, but you can always withdraw and claim.
 - **Someone has to make the calls.** Every step, from collecting rewards to
-  filling offers, can be triggered by anyone, but nobody is assigned to do it.
+  running the auction, can be triggered by anyone, but nobody is assigned to
+  do it.
+
+## Developer pay
+
+The first 20,000,000 MIA the book buys are not burned. They go to a small
+contract that, from Bitcoin block 1,006,600 (about mid-June 2027), pays them
+half to rapha.btc and half to friedger.btc, the two developers of this
+proposal.
+
+- Sellers are paid exactly the same either way.
+- The DAO's rewards buy these MIA like any others: about 40,850 STX at
+  today's par, or about 20,830 STX if they are all bought at 51% of par.
+- 20,000,000 MIA is 0.4% of all MIA. Because they are not burned, par rises
+  a little less than it would otherwise.
+- Once the proposal is executed, the pay cannot be cancelled or redirected.
 
 ## Where the STX comes from
 
@@ -94,8 +148,8 @@ for up to 2,042.50 STX. You offer 1,000,000 MIA for 1,900 STX.
 staking rewards (sBTC)
   -> MIA rewards treasury
   -> swap vault: sells sBTC for STX
-  -> new order book: buys MIA at or below par
-  -> MIA burned
+  -> new book: weekly auction, at or below par
+  -> MIA burned (the first 20 million: developer pay)
 ```
 
 The swap vault sells the sBTC in batches. For the first two days of each
@@ -104,16 +158,17 @@ sold in small amounts on decentralized exchanges, never more than 1% below the
 market price. Prices are checked against two independent price feeds. Nobody
 can choose the price or send the proceeds anywhere other than the book.
 
-The STX in the treasury itself is never touched. The book has no way to pay
-STX to anyone except sellers whose offers are filled.
+The STX in the treasury itself is never touched. The book pays STX only to
+sellers. STX it has not spent can only go back to the rewards treasury, and
+only by a DAO proposal; STX owed to sellers can never be taken back.
 
 ## Why selling below par helps those who stay
 
-A burned MIA had a claim of par on the treasury, but the seller is paid only
-their price, and that payment comes from staking rewards rather than from the
+A burned MIA had a claim of par on the treasury, but the seller is paid at
+most par, and that payment comes from staking rewards rather than from the
 treasury. The treasury stays the same while the number of MIA shrinks, so
-every remaining MIA is backed by more STX. The cheaper the offers, the more MIA
-each round of rewards retires.
+every remaining MIA is backed by more STX. The lower the auction price, the
+more MIA each week of rewards retires.
 
 ## Who decides
 
@@ -123,12 +178,15 @@ and CCIP-027. Questions and objections can be raised on the CCIP-028 pull
 request in the CityCoins governance repository before the approvers decide.
 
 Executing the proposal does not move any funds or make any trade. It enables
-the swap vault, sets its limits, sets par and opens the book.
+the swap vault, turns the old burn-to-exit contract off, sets the limits,
+sets par and opens the book. The first auction can run one week later.
 
 ## Safety checks
 
 The contracts were tested against a copy of the live network, including a
-full run from activation to burning MIA. They have been through several audit
-bounties, and an audit bounty on the final code is open until 2026-11-19. The
-details are in the [Reference Implementation](./ccip-028-miamicoin-fair-redemption.md#reference-implementation)
+full run from activation through a weekly auction to a seller's claim. They
+have been through several audit bounties and automated property testing. An
+independent review of the book's accounting is still open before the
+approvers decide. The details are in the
+[Reference Implementation](./ccip-028-miamicoin-fair-redemption.md#reference-implementation)
 section of the CCIP.
