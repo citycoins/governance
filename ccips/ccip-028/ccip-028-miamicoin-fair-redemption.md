@@ -210,7 +210,7 @@ STX that the auction cannot spend stays in the book for the next epoch.
 | Function          | Who    | Effect |
 | ----------------- | ------ | ------ |
 | `deposit`         | anyone | Deposits MIA v2 into a pool, or adds to an existing position in the same pool. |
-| `move`            | owner  | Moves the whole unsold position to another pool. In the freeze only to a cheaper pool. |
+| `move`            | owner  | Moves the whole unsold position to another pool. In the freeze only to a cheaper pool. The MIA is sent out and back, so the seller's MIA post-condition protects a move too. |
 | `withdraw`        | owner  | Returns unsold MIA. Not in the freeze, unless the book is paused. |
 | `claim`           | owner  | Pays the owner the STX earned so far. |
 | `claim-for`, `claim-many` | anyone | Pays one owner, or up to 50, their earned STX. The STX only goes to the owners. |
@@ -546,12 +546,12 @@ The deployable contracts, their tests and simulations are in the standalone
 repository [citycoins/ccip028](https://github.com/citycoins/ccip028), where
 the pool book and the developer pay were developed. It holds the exact bytes to
 deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy from
-the same address, in this order (commit `aac722a` on `feat/book-pools`):
+the same address, in this order (commit `35b5d38` on `feat/book-pools`):
 
 1. `contracts/extensions/ccd015-dev-pay-mia.clar`
    (SHA-256 `bf7bd7f6cbfd43af4c0f30e89a68be8ba9910e427aacd0ae84af8d7aa401b396`)
 2. `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
-   (SHA-256 `66bc78fe4d067b7f8535a57dd02a3c4283853880e55a13663315b7eb0074b1ec`)
+   (SHA-256 `0eaeeaf6c4ab57d53ab068bd036f155d1cafcf40a6ecc64f7d3f393f9ddc31cd`)
 3. `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
    (SHA-256 `c300ab4a58395cb9564aaaa7c4388314154684d7c00a1b353a7dd23534074601`)
 4. `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
@@ -574,10 +574,10 @@ Verification in the repository:
   most 20,000,000 MIA to the developers; invariant and property runs of the
   vault
 - Mainnet-fork (stxer) simulations against the live DAO, Direct Execute,
-  tokens, Jing market and router: 23 runs, 1,794 of 1,797 checks. These
+  tokens, Jing market and router: 23 runs, 1,799 of 1,802 checks. These
   include a full activation with simulated signals from three of the real
   approver principals, followed by a vault cycle, the first weekly clear and a
-  claim ([71/71](https://stxer.xyz/simulations/mainnet/ff7f4ad3957cca1f463cdc1943b917ab)).
+  claim ([71/71](https://stxer.xyz/simulations/mainnet/53cf991a099f85a3dbe6de06b5f6b6aa)).
   The one failing run, a Zest leg (30/33), assumes a state of the Zest pool
   that live mainnet liquidity no longer has; it does not fail on the sources.
 - Several aibtc audit bounties on the book and vault. Findings and verdicts
