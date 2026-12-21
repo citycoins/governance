@@ -230,7 +230,8 @@ convert to v2 before depositing.
 scheme of Liquity's stability pool, so a clear costs the same whatever the
 number of sellers. All rounding is down, so sellers can never claim more MIA
 or STX than the book holds for them. A clear that fills all 50 pools uses
-about 1.6% of a Stacks tenure's read limit, its largest cost.
+0.92% of a Stacks tenure's read limit, its largest cost, and claiming for 50
+sellers at once 1.19%.
 
 ### Par
 
@@ -545,14 +546,12 @@ The deployable contracts, their tests and simulations are in the standalone
 repository [citycoins/ccip028](https://github.com/citycoins/ccip028), where
 the pool book and the developer pay were developed. It holds the exact bytes to
 deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy from
-the same address, in this order (candidate hashes: they become final once
-every simulation has passed on these bytes and they are pushed to the
-repository):
+the same address, in this order (commit `aac722a` on `feat/book-pools`):
 
 1. `contracts/extensions/ccd015-dev-pay-mia.clar`
    (SHA-256 `bf7bd7f6cbfd43af4c0f30e89a68be8ba9910e427aacd0ae84af8d7aa401b396`)
 2. `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
-   (SHA-256 `6ede693ce394ec5087505b8b0f45ecd705b153e7bfc87eebd6391114126f276d`)
+   (SHA-256 `66bc78fe4d067b7f8535a57dd02a3c4283853880e55a13663315b7eb0074b1ec`)
 3. `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
    (SHA-256 `c300ab4a58395cb9564aaaa7c4388314154684d7c00a1b353a7dd23534074601`)
 4. `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
@@ -568,19 +567,19 @@ Verification in the repository:
   including activation through the real DAO, Direct Execute and rewards
   treasury, with 100% line, branch and function coverage of the book
   (`npm test`)
-- Rendezvous (property-based fuzzing) runs of the book with 8 invariants,
+- `clarinet check` against the live mainnet contracts
+- Rendezvous (property-based fuzzing) runs of the book with 8 invariants
+  (5 seeds × 1,000 runs, no runtime errors),
   among them MIA and STX conservation, sellers' STX always covered, and at
   most 20,000,000 MIA to the developers; invariant and property runs of the
   vault
 - Mainnet-fork (stxer) simulations against the live DAO, Direct Execute,
-  tokens, Jing market and router: 23 runs, 1,754 of 1,767 checks on the
-  previous bytes (to be updated after the re-run on the pinned bytes). These
+  tokens, Jing market and router: 23 runs, 1,794 of 1,797 checks. These
   include a full activation with simulated signals from three of the real
   approver principals, followed by a vault cycle, the first weekly clear and a
-  claim (67/67), a week with five sellers in five pools (95/95), and the
-  execution cost of a clear across all 50 pools (237/237). The two runs that
-  fail (a Zest leg and a partial router sale) assume pool states that live
-  mainnet liquidity no longer has; they do not fail on the sources.
+  claim ([71/71](https://stxer.xyz/simulations/mainnet/ff7f4ad3957cca1f463cdc1943b917ab)).
+  The one failing run, a Zest leg (30/33), assumes a state of the Zest pool
+  that live mainnet liquidity no longer has; it does not fail on the sources.
 - Several aibtc audit bounties on the book and vault. Findings and verdicts
   are recorded in citycoins/protocol#92 and in the ccip028 repository; one of
   them led to a fix that keeps the pool accounting from rounding a seller's
