@@ -6,6 +6,7 @@
 | ------------- | ---------------------------------------------- |
 | Title         | MiamiCoin Fair Redemption with sBTC Rewards    |
 | Author(s)     | Rapha (github.com/Rapha-btc)                   |
+|               | Friedger Müffke mail@friedger.de               |
 | Consideration | Governance, Economic, Technical                |
 | Type          | Standard                                       |
 | Status        | Draft                                          |
