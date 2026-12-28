@@ -88,7 +88,7 @@ block 974,810):
 | Ratio by the DAO's formula           | 2,042.50 STX per 1M MIA  |
 | Ratio paid by ccd013                 | 1,710 STX per 1M MIA     |
 
-Holders are paid 19.4% less than the formula gives. The figure moves with
+Holders are paid 16.3% less than the formula gives. The figure moves with
 every burn, so what should be ratified is the formula, not the number.
 
 `ccd013` cannot be fixed: its ratio is final once initialized, and it pays
@@ -169,12 +169,14 @@ a week) later. Each later epoch closes 1,008 blocks after the previous clear.
 
 **Freeze.** From 144 Bitcoin blocks (about a day) before the close until the
 clear, sellers may still deposit more MIA and move to a cheaper pool, but may
-not withdraw or move to a more expensive pool. What is in the pools when the
-freeze starts is committed to the auction.
+not withdraw (unless the book is paused) or move to a more expensive pool. What
+is in the pools when the freeze starts is committed to the auction.
 
 **Clearing.** Once the epoch has closed, anyone can call `clear`:
 
-1. The budget is the book's STX minus the STX sellers have not claimed yet.
+1. The clear first pulls the swap vault's STX into the book. The budget is then
+   the book's STX minus the STX sellers have not claimed yet. A budget under
+   1 STX buys nothing.
 2. Pools are filled cheapest first (49 down to 0). The clearing pool is the
    most expensive pool the budget reaches. It may fill only partly, in which
    case every seller in it is filled by the same share of their deposit.
@@ -190,9 +192,21 @@ A clear that buys nothing still succeeds and opens the next epoch, so the
 freeze always ends. A seller who wants their MIA back after the close can call
 `clear` themselves.
 
-With one price for everyone, offering at one's real minimum is the best
-strategy. A late deposit at a lower price only lowers the price for sellers who
-would not have accepted it, and splitting MIA across addresses gains nothing.
+With one price for everyone, offering at one's real minimum is safe: a seller is
+never paid less than their own pool's price, and gets the full clearing price
+when it is higher. It is not always the best strategy. The clearing pool may
+fill only partly, so a seller one pool cheaper can sell more. A seller with a lot
+of MIA can raise the price by offering part of it in a more expensive pool from
+a second address.
+
+Two effects of small or late offers are accepted:
+
+- Until the clear, a deposit or a move into a cheaper pool can use part of the
+  budget. Sellers already in the book may then sell less, or nothing, that week.
+  Unsold MIA stays theirs.
+- When the budget is more than enough for all cheaper MIA at the higher price,
+  even a small offer in a more expensive pool raises the price for everyone, to
+  par at most.
 
 **Funds in.** STX from the swap vault. MIA v2 from sellers.
 
@@ -202,7 +216,8 @@ would not have accepted it, and splitting MIA across addresses gains nothing.
 - The unspent budget, never sellers' unclaimed STX, back to
   `ccd002-treasury-mia-rewards-v3` by proposal (`dao-recall-stx`).
 - MIA back to its owner on withdrawal; MIA bought to `ccd015-dev-pay-mia` (the
-  first 20,000,000) or into a burn.
+  first 20,000,000) or into a burn. Fractions of a MIA that rounding leaves in a
+  pool after its last seller has left are burned too.
 
 STX that the auction cannot spend stays in the book for the next epoch.
 
@@ -212,27 +227,36 @@ STX that the auction cannot spend stays in the book for the next epoch.
 | ----------------- | ------ | ------ |
 | `deposit`         | anyone | Deposits MIA v2 into a pool, or adds to an existing position in the same pool. |
 | `move`            | owner  | Moves the whole unsold position to another pool. In the freeze only to a cheaper pool. The MIA is sent out and back, so the seller's MIA post-condition protects a move too. |
-| `withdraw`        | owner  | Returns unsold MIA. Not in the freeze, unless the book is paused. |
-| `claim`           | owner  | Pays the owner the STX earned so far. |
-| `claim-for`, `claim-many` | anyone | Pays one owner, or up to 50, their earned STX. The STX only goes to the owners. |
-| `clear`           | anyone | Runs the weekly auction once the epoch has closed. |
+| `withdraw`        | owner  | Returns unsold MIA, all of it or down to the minimum. Not in the freeze, unless the book is paused. |
+| `claim`           | owner  | Pays the owner the STX earned, for up to 50 sales of their pool per call. |
+| `claim-for`, `claim-many` | anyone | The same for one owner, or up to 50. The STX only goes to the owners. |
+| `clear`           | anyone | Pulls the vault's STX and runs the weekly auction, once the epoch has closed. |
 | `update-par`      | DAO    | Writes par from the formula below. Takes no value as input. |
 | `set-paused`      | DAO    | Pauses or resumes deposits, moves and clearing. Withdrawals and claims stay open. After an unpause the close is at least 288 blocks away. |
 | `set-min-deposit` | DAO    | Sets the minimum deposit. |
 | `dao-recall-stx`  | DAO    | Returns the unspent budget to the rewards treasury. |
 
-**Limits.** A deposit is between the minimum (10,000 MIA at activation, which
-about 44% of MIA v2 holder wallets meet, against 24% at 100,000 MIA) and
-10,000,000 MIA. There is no limit on the number of sellers and no eviction.
-Only MIA v2 is accepted. Par counts v1 supply as well, so v1 holders must
-convert to v2 before depositing.
+**Limits.** A position must reach the minimum (10,000 MIA at activation, which
+about 44% of MIA v2 holder wallets meet, against 24% at 100,000 MIA), so adding
+to one can take less. A single deposit is at most 10,000,000 MIA. There is no
+limit on the number of sellers and no eviction. Only MIA v2 is accepted, so v1
+holders must convert to v2 before depositing. Par counts the v1 supply as well.
 
-**Accounting.** Each pool tracks its sellers' shares with the product/sum
-scheme of Liquity's stability pool, so a clear costs the same whatever the
-number of sellers. All rounding is down, so sellers can never claim more MIA
-or STX than the book holds for them. A clear that fills all 50 pools uses
-0.92% of a Stacks tenure's read limit, its largest cost, and claiming for 50
-sellers at once 1.19%.
+**Accounting.** Each time a pool sells, the book stores one record: the pool's
+MIA before and after, and the STX paid. A seller's share of each sale is worked
+out from these records when they claim or change their position, so a clear costs
+the same whatever the number of sellers. All rounding is down, so sellers can
+never claim more MIA or STX than the book holds for them. It costs a seller less
+than a millionth of a STX and a millionth of a MIA per sale.
+
+One call applies up to 50 records. A pool sells at most once per epoch, so only a
+seller who has missed more than 50 sales, about a year of weekly ones, needs
+another claim before they can deposit, move or withdraw. They are paid the same,
+and anyone can send those claims for them.
+
+A clear that fills all 50 pools uses 0.78% of a Stacks tenure's read limit, its
+largest cost. Claiming for 50 sellers at once uses 1.02%, or 9.18% if each of
+them is 50 sales behind.
 
 ### Par
 
@@ -271,12 +295,17 @@ it would with a full burn.
 
 The first 20,000,000 MIA the book buys are sent to `ccd015-dev-pay-mia`
 instead of being burned. From Bitcoin block 1,006,600 (about mid-June 2027)
-anyone can call its `pay-devs`, which pays its whole MIA balance, half to
-rapha.btc (`SP3PG1594FP1PS252REV00W2SB08VQ0PTZRJ872SG`) and half to
-friedger.btc (`SP3ESHH5K4RDSN7Z0CE1X4S674FT85HZW7DAR1HT0`).
+anyone can call its `pay-devs`, which pays its whole MIA balance, half to each
+developer. Their addresses at deployment are rapha.btc
+(`SP3PG1594FP1PS252REV00W2SB08VQ0PTZRJ872SG`) and friedger.btc
+(`SP3ESHH5K4RDSN7Z0CE1X4S674FT85HZW7DAR1HT0`).
 
-- The contract has no admin and no state. The addresses, the cap and the date
-  are constants. The cap is enforced by the book.
+- The contract has no admin. The cap, the date and the equal split are fixed. The
+  cap is enforced by the book.
+- Each developer can move their own half to a new address, for example a
+  post-quantum one: the current address proposes it (`propose-rapha`,
+  `propose-friedger`) and the new address confirms (`confirm-rapha`,
+  `confirm-friedger`). Neither can change the other's half.
 - Once the proposal executes, the DAO cannot cancel or redirect the pay.
 - Sellers are paid the same either way. The DAO's STX buys these MIA like any
   others, at the clearing price: about 40,850 STX at today's par, or about
@@ -286,9 +315,9 @@ friedger.btc (`SP3ESHH5K4RDSN7Z0CE1X4S674FT85HZW7DAR1HT0`).
 ### The Swap Vault: `ccd016-swap-vault-mia-v2`
 
 The vault converts the sBTC rewards to STX and sends the STX to the book.
-Nobody can choose the price the vault sells at or send the proceeds anywhere
-other than the book, and every sale is checked against two independent price
-feeds.
+No caller can choose the price the vault sells at or where the proceeds go. Every
+sale is checked against two independent price feeds, except in an emergency mode
+that only the DAO can use.
 
 Terms used below:
 
@@ -307,23 +336,24 @@ Terms used below:
 
 **Funds out.**
 
-- STX only to the book.
+- STX to the book.
 - sBTC only to the Jing sBTC/STX market and smart router while selling, or back
   to `ccd002-treasury-mia-rewards-v3` by proposal. sBTC resting on the Jing
   market remains the vault's position and can only be reclaimed to the vault.
 - A configurable amount of STX is kept back to pay oracle fees, if any (0 at
   activation).
-- By proposal, `sweep` returns any sBTC dust and STX kept back to the rewards
-  treasury when the vault is retired.
+- By proposal, `sweep` sends all sBTC and STX in the vault to the rewards
+  treasury. It is meant for retiring the vault.
 
-**Pricing.** Callers never set a price. Every sale is bounded by the BTC/STX
-mid from a signed Pyth Lazer update, which is verified on-chain and must agree
-with the DIA on-chain rate within a band (10% at activation). A caller can only
-choose when to act.
+**Pricing.** Callers never set a price. Outside the emergency mode, every sale
+is bounded by the BTC/STX mid from a signed Pyth Lazer update, which is
+verified on-chain and must agree with the DIA on-chain rate within a band (10%
+at activation). A caller can only choose when to act.
 
-**Selling.** Each funding of an empty vault opens a batch with a window of
-288 Bitcoin blocks (about two days). sBTC arriving during the window joins the
-batch.
+**Selling.** Funding an empty vault opens a batch with a window of 288 Bitcoin
+blocks (about two days). sBTC arriving later joins the batch. It starts a new
+window only if it is at least 0.005 sBTC and at least as much as the vault still
+holds, or if the window is over and only dust (up to 72 sats) is left.
 
 1. While the window is open, the vault's sBTC can only rest on the Jing order
    book as an ask 1 bp above the mid. It is never sold below the mid in this
@@ -342,12 +372,12 @@ batch.
 | `jing-place`         | anyone | During the window: rests the vault's sBTC on the Jing book at mid + 1 bp. |
 | `jing-reclaim`       | anyone | After the window: returns sBTC from the Jing market to the vault. |
 | `router-swap`        | anyone | After the window: sells one chunk through the smart router at the floor. |
-| `fuel-fair-book`     | anyone | Sends the vault's STX to the book, keeping back up to the Pyth fee budget. |
-| `close-batch`        | anyone | Clears the batch clock once the vault is empty. |
+| `fuel-fair-book`     | anyone | Sends the vault's STX to the book, keeping back up to the Pyth fee budget. The book's `clear` calls it too. |
+| `close-batch`        | anyone | Clears the batch clock once the vault holds nothing but dust. |
 | `dao-recall-sbtc`    | DAO    | Returns all sBTC held by the vault to the rewards treasury. |
 | `dao-reclaim`        | DAO    | Returns sBTC from the Jing market to the vault at any time. |
 | `sweep`              | DAO    | Returns the vault's sBTC and STX to the rewards treasury, to retire the vault. |
-| `jing-refloor`, `jing-take`, `router-swap-split`, `router-swap-split-dia` | DAO | Manual selling tools, including an emergency mode priced from DIA only. All prices stay oracle-bound. |
+| `jing-refloor`, `jing-take`, `router-swap-split`, `router-swap-split-dia` | DAO | Manual selling tools. None takes a price. `router-swap-split-dia` is the emergency mode: it needs no Pyth update and is priced from DIA, or from the Jing RFQ's native price if DIA fails. |
 | `set-*`              | DAO    | Changes window, leeway, slippage, chunk size, spread, DIA band, cooldown and Pyth fee budget, each within a hard-coded maximum. |
 
 **Front-running exposure.** The resting ask fills at the oracle mid and cannot
@@ -363,7 +393,8 @@ change.
 **Developer pay.** The first 20,000,000 MIA the book buys pay the two
 developers of this proposal, rapha.btc and friedger.btc, half each, from
 Bitcoin block 1,006,600 (see Developer Pay). Approving this CCIP approves that
-pay; it cannot be cancelled or redirected afterwards.
+pay; the DAO cannot cancel or redirect it afterwards. Each developer can change
+the address their own half is paid to.
 
 **Venue.** The swap vault trades on the Jing sBTC/STX market and smart router
 (`SPV9K21TBFAK4KNRJXF5DFP8N7W46G4V9RCJDC22.markets-sbtc-stx-jing-v6-5` and
@@ -390,16 +421,20 @@ times, only move the race. The pool book removes the scarcity: any number of
 sellers share a price pool, nobody can be evicted, and price alone decides who
 sells.
 
-**One price per auction.** With a uniform clearing price, a seller's best
-strategy is to offer their real minimum. There is no advantage in watching the
-book, posting at the last block or undercutting by a small amount. Prices snap
-to 1% steps of par, which keeps the auction's cost bounded at 50 pools.
+**One price per auction.** With a uniform clearing price, a seller can offer
+their real minimum without giving up a higher price. If each pool were paid its
+own price instead, every seller would have to guess the clearing price.
+Undercutting and late offers still have some effect (see Clearing), but the DAO
+never pays above par and no seller is paid less than their own pool's price.
+Prices snap to 1% steps of par, which keeps the auction's cost bounded at 50
+pools.
 
 **Weekly epochs and a freeze.** Clearing once a week collects the rewards of
 the week into one auction. The freeze stops a seller from showing a cheap
-deposit to discourage others and withdrawing it just before the clear. The
-cost is that sellers are paid at most once a week and must claim, or have a
-bot claim for them.
+deposit to discourage others and withdrawing it just before the clear. It does
+not stop late deposits, which stay open so that nobody is locked out. The cost
+of weekly epochs is that sellers are paid at most once a week and must claim, or
+have a bot claim for them.
 
 **Par refresh: formula-locked, timed by proposal.** Par is set at activation
 and refreshed by separate Direct Execute proposals, ideally right after a
@@ -429,7 +464,8 @@ waiting for the DAO.
 
 **Swap cadence: one batch per funding.** Each funding opens a two-day window in
 which the sBTC rests on an order book at the oracle mid, followed by capped
-router sales. Funding during an open window joins the batch.
+router sales. Later funding joins the batch, unless it is large enough to start a
+new window (see Selling).
 
 **Venue: a maker-first order book with a router fallback, not an RFQ desk.** The
 earlier draft specified a request-for-quote desk, where the price is committed
@@ -513,7 +549,7 @@ executed again. After activation, every step in the flow of funds is a call
 anyone can make. Someone still has to submit those calls; the price-bearing
 vault calls need a fresh signed Pyth Lazer update. The reference
 implementation includes a claim bot that clears the book after each close and
-claims for every seller.
+claims for every seller who has earned at least 1 STX (adjustable).
 
 ## Related Work
 
@@ -547,16 +583,19 @@ The deployable contracts, their tests and simulations are in the standalone
 repository [citycoins/ccip028](https://github.com/citycoins/ccip028), where
 the pool book and the developer pay were developed. It holds the exact bytes to
 deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy from
-the same address, in this order (commit `35b5d38` on `feat/book-pools`):
+the same address, in this order. The vault comes before the book because the
+book's `clear` calls it. The hashes are those of commit `23bec91`
+([citycoins/ccip028#16](https://github.com/citycoins/ccip028/pull/16), still
+under review); any later change to a contract changes its hash.
 
 1. `contracts/extensions/ccd015-dev-pay-mia.clar`
-   (SHA-256 `bf7bd7f6cbfd43af4c0f30e89a68be8ba9910e427aacd0ae84af8d7aa401b396`)
-2. `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
-   (SHA-256 `0eaeeaf6c4ab57d53ab068bd036f155d1cafcf40a6ecc64f7d3f393f9ddc31cd`)
-3. `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
-   (SHA-256 `c300ab4a58395cb9564aaaa7c4388314154684d7c00a1b353a7dd23534074601`)
+   (SHA-256 `c18afc9f68cae130115ebcc84e5e25234526b9a934acac269235147133cc8d81`)
+2. `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
+   (SHA-256 `3cdbd6bd793aa95fc8ad5ee60225dd3d9bdbc5be79c2ec18264ea09bfcc05df3`)
+3. `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
+   (SHA-256 `7f7765f56cf705b0873869b92afee51b49f2a8be68c077128344bfa76c757d94`)
 4. `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
-   (SHA-256 `a6adb9a7e7fda118d2e9e558b3345a5afae524c5755109409ecd3286686e2377`)
+   (SHA-256 `f2a19e0d5ab21c72bacc98513bde54a7ad8860860b160a7b3173b6b3230a5d1a`)
 
 `README-ccip028-activation.md` gives the deployment, the approver call and the
 operational call sequence; `SPEC-ccd015-pool-book.md` specifies the book. All
@@ -564,28 +603,38 @@ four contracts deploy as Clarity 7 (Epoch 4.1, from Bitcoin block 979,500).
 
 Verification in the repository:
 
-- 86 Clarinet SDK (Clarity test framework) cases on the pinned sources,
+- 131 Clarinet SDK (Clarity test framework) cases on the pinned sources,
   including activation through the real DAO, Direct Execute and rewards
-  treasury, with 100% line, branch and function coverage of the book
-  (`npm test`)
+  treasury, with 100% line, branch and function coverage of the book, the vault
+  and the developer pay (`npm test`)
 - `clarinet check` against the live mainnet contracts
-- Rendezvous (property-based fuzzing) runs of the book with 8 invariants
-  (5 seeds × 1,000 runs, no runtime errors),
-  among them MIA and STX conservation, sellers' STX always covered, and at
-  most 20,000,000 MIA to the developers; invariant and property runs of the
-  vault
+- Rendezvous (property-based fuzzing) runs of the book (10 invariants, 4
+  properties) and the developer pay (1 invariant, 3 properties), with 5 seeds ×
+  1,000 runs each and no runtime errors. Among them: MIA and STX are conserved,
+  sellers' STX is always covered, sellers are not paid too little, and the
+  developers get at most 20,000,000 MIA. The vault has its own invariant and
+  property runs.
+- Machine-checked proofs (Lean 4, branch
+  [`proofs/ccd015-solvency`](https://github.com/citycoins/ccip028/tree/proofs/ccd015-solvency/proofs))
+  that the book can always pay its sellers: whatever anyone calls, each pool's
+  MIA and STX cover all its sellers, and a claim for any seller succeeds and
+  pays exactly their rounded share. They do not cover execution cost, or when
+  deposits, moves, withdrawals and clears succeed.
 - Mainnet-fork (stxer) simulations against the live DAO, Direct Execute,
-  tokens, Jing market and router: 23 runs, 1,799 of 1,802 checks. These
-  include a full activation with simulated signals from three of the real
-  approver principals, followed by a vault cycle, the first weekly clear and a
-  claim ([71/71](https://stxer.xyz/simulations/mainnet/53cf991a099f85a3dbe6de06b5f6b6aa)).
-  The one failing run, a Zest leg (30/33), assumes a state of the Zest pool
-  that live mainnet liquidity no longer has; it does not fail on the sources.
+  tokens, Jing market and router:
+  - the book and the activation, 8 runs on 2026-12-27: 682 of 682 checks. These
+    include a full activation with simulated signals from three of the real
+    approver principals, followed by a vault cycle, the first weekly clear and a
+    claim ([71/71](https://stxer.xyz/simulations/mainnet/64e6a113c40d119e08cb8a41b9cd47d0)).
+  - the vault, 15 runs on 2026-12-23: 1,116 of 1,128 checks. The two failing
+    runs (a Zest leg and a partial sale) assume a state of the live pools that
+    mainnet no longer has; they do not fail on the sources.
+  - Since these runs, only comments in the contracts have changed.
 - Several aibtc audit bounties on the book and vault. Findings and verdicts
-  are recorded in citycoins/protocol#92 and in the ccip028 repository; one of
-  them led to a fix that keeps the pool accounting from rounding a seller's
-  payment to zero.
+  are recorded in citycoins/protocol#92 and in the ccip028 repository. Rounding
+  findings in the book's earlier accounting (the product/sum scheme of Liquity's
+  stability pool) led to replacing it with one record per sale.
 
-Open before approvers signal: an independent review of the book's product/sum
-accounting, and a final decision on the epoch length (1,008 blocks), the
-freeze (144 blocks) and the pool step (1% of par, 50 pools down to 51%).
+Open before approvers signal: an independent review of the new accounting
+(citycoins/ccip028#16), and a final decision on the epoch length (1,008 blocks),
+the freeze (144 blocks) and the pool step (1% of par, 50 pools down to 51%).
