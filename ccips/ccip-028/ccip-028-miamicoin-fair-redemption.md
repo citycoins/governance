@@ -584,9 +584,10 @@ repository [citycoins/ccip028](https://github.com/citycoins/ccip028), where
 the pool book and the developer pay were developed. It holds the exact bytes to
 deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy from
 the same address, in this order. The vault comes before the book because the
-book's `clear` calls it. The hashes are those of commit `23bec91`
-([citycoins/ccip028#16](https://github.com/citycoins/ccip028/pull/16), still
-under review); any later change to a contract changes its hash.
+book's `clear` calls it. The hashes are those of commit `23bec91`, merged with
+[citycoins/ccip028#16](https://github.com/citycoins/ccip028/pull/16). An
+independent review is still open, and any later change to a contract changes its
+hash.
 
 1. `contracts/extensions/ccd015-dev-pay-mia.clar`
    (SHA-256 `c18afc9f68cae130115ebcc84e5e25234526b9a934acac269235147133cc8d81`)
