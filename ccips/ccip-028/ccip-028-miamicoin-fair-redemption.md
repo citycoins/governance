@@ -254,7 +254,7 @@ seller who has missed more than 50 sales, about a year of weekly ones, needs
 another claim before they can deposit, move or withdraw. They are paid the same,
 and anyone can send those claims for them.
 
-A clear that fills all 50 pools uses 0.78% of a Stacks tenure's read limit, its
+A clear that fills all 50 pools uses 0.71% of a Stacks tenure's write limit, its
 largest cost. Claiming for 50 sellers at once uses 1.02%, or 9.18% if each of
 them is 50 sales behind.
 
@@ -584,17 +584,17 @@ repository [citycoins/ccip028](https://github.com/citycoins/ccip028), where
 the pool book and the developer pay were developed. It holds the exact bytes to
 deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy from
 the same address, in this order. The vault comes before the book because the
-book's `clear` calls it. The hashes are those of commit `23bec91`, merged with
-[citycoins/ccip028#16](https://github.com/citycoins/ccip028/pull/16). An
+book's `clear` calls it. The hashes are those of commit `062b68c`, merged with
+[citycoins/ccip028#20](https://github.com/citycoins/ccip028/pull/20). An
 independent review is still open, and any later change to a contract changes its
 hash.
 
 1. `contracts/extensions/ccd015-dev-pay-mia.clar`
-   (SHA-256 `c18afc9f68cae130115ebcc84e5e25234526b9a934acac269235147133cc8d81`)
+   (SHA-256 `43285f0de1809ee443a94c0d64f367b67bb4ff44b3e07f457ec4f433e5164fec`)
 2. `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
-   (SHA-256 `3cdbd6bd793aa95fc8ad5ee60225dd3d9bdbc5be79c2ec18264ea09bfcc05df3`)
+   (SHA-256 `d4f6c546c34e90e47f289f03e7bce8d7113d77c5fa7cd2b06505615cf8657b57`)
 3. `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
-   (SHA-256 `7f7765f56cf705b0873869b92afee51b49f2a8be68c077128344bfa76c757d94`)
+   (SHA-256 `a66563d6b4a2ce7450eac4f05ba8fbc3ea2e9cdf8a21a28f7ee1c685732692a6`)
 4. `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
    (SHA-256 `f2a19e0d5ab21c72bacc98513bde54a7ad8860860b160a7b3173b6b3230a5d1a`)
 
@@ -602,9 +602,14 @@ hash.
 operational call sequence; `SPEC-ccd015-pool-book.md` specifies the book. All
 four contracts deploy as Clarity 7 (Epoch 4.1, from Bitcoin block 979,500).
 
+**An earlier version is on mainnet and must not be activated.**
+`SP287ZSWRHF9NJEM0RE4SC5E9X6MVQCA8DTTQCC1P` has an older vault, book and
+proposal under the same names. This CCIP does not describe them. Approvers
+should check the deployer's address in the call before they signal.
+
 Verification in the repository:
 
-- 131 Clarinet SDK (Clarity test framework) cases on the pinned sources,
+- 144 Clarinet SDK (Clarity test framework) cases on the pinned sources,
   including activation through the real DAO, Direct Execute and rewards
   treasury, with 100% line, branch and function coverage of the book, the vault
   and the developer pay (`npm test`)
@@ -615,22 +620,28 @@ Verification in the repository:
   sellers' STX is always covered, sellers are not paid too little, and the
   developers get at most 20,000,000 MIA. The vault has its own invariant and
   property runs.
-- Machine-checked proofs (Lean 4, branch
-  [`proofs/ccd015-solvency`](https://github.com/citycoins/ccip028/tree/proofs/ccd015-solvency/proofs))
-  that the book can always pay its sellers: whatever anyone calls, each pool's
-  MIA and STX cover all its sellers, and a claim for any seller succeeds and
-  pays exactly their rounded share. They do not cover execution cost, or when
-  deposits, moves, withdrawals and clears succeed.
-- Mainnet-fork (stxer) simulations against the live DAO, Direct Execute,
-  tokens, Jing market and router:
-  - the book and the activation, 8 runs on 2026-12-27: 682 of 682 checks. These
-    include a full activation with simulated signals from three of the real
-    approver principals, followed by a vault cycle, the first weekly clear and a
-    claim ([71/71](https://stxer.xyz/simulations/mainnet/64e6a113c40d119e08cb8a41b9cd47d0)).
-  - the vault, 15 runs on 2026-12-23: 1,116 of 1,128 checks. The two failing
-    runs (a Zest leg and a partial sale) assume a state of the live pools that
-    mainnet no longer has; they do not fail on the sources.
-  - Since these runs, only comments in the contracts have changed.
+- Machine-checked proofs (Lean 4, in
+  [`proofs`](https://github.com/citycoins/ccip028/tree/main/proofs), with their
+  assumptions):
+  - each pool's MIA and STX always cover all its sellers, and a claim for any
+    seller succeeds and pays exactly their rounded share;
+  - outside the freeze, or while the book is paused, every seller can get back
+    their unsold MIA;
+  - `clear` works once the epoch has closed, unless the book is paused, and no
+    seller can block it. It never pays above par;
+  - calls that break the book's rules fail and change nothing, and only the DAO
+    or an enabled extension can use the DAO functions of the book and the vault;
+  - the developers get at most the first 20,000,000 MIA, half each, and not before
+    Bitcoin block 1,006,600.
+
+  They do not cover execution cost, or whether the vault sells at a good price.
+- Mainnet-fork (stxer) simulations of these sources against the live DAO, Direct
+  Execute, tokens, Jing market and router, on 2026-12-29: 1,802 of 1,810 checks in
+  23 runs. These include a full activation with simulated signals from three of
+  the real approver principals, followed by a vault cycle, the first weekly clear
+  and a claim ([71/71](https://stxer.xyz/simulations/mainnet/24a6b4223c468fc3c8f3ee7fc4d8bd11)).
+  The two failing runs (a Zest leg and a partial sale) assume a state of the live
+  pools that mainnet no longer has; they do not fail on the sources.
 - Several aibtc audit bounties on the book and vault. Findings and verdicts
   are recorded in citycoins/protocol#92 and in the ccip028 repository. Rounding
   findings in the book's earlier accounting (the product/sum scheme of Liquity's
