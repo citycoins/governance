@@ -205,7 +205,7 @@ have been through several audit bounties and automated property testing. The
 bounties found cases in earlier versions in which sellers were paid too little,
 so the book's accounting was replaced. For the new accounting, a
 computer-checked proof shows that the book can always pay every seller what it
-owes them. An independent review of it is still open before the approvers
-decide. The details are in the
+owes them. Rapha, co-author of the proposal, has reviewed it. The details are
+in the
 [Reference Implementation](./ccip-028-miamicoin-fair-redemption.md#reference-implementation)
 section of the CCIP.
