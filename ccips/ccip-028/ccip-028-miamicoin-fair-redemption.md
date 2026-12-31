@@ -376,9 +376,9 @@ holds, or if the window is over and only dust (up to 72 sats) is left.
 | `close-batch`        | anyone | Clears the batch clock once the vault holds nothing but dust. |
 | `dao-recall-sbtc`    | DAO    | Returns all sBTC held by the vault to the rewards treasury. |
 | `dao-reclaim`        | DAO    | Returns sBTC from the Jing market to the vault at any time. |
-| `sweep`              | DAO    | Returns the vault's sBTC and STX to the rewards treasury, to retire the vault. |
+| `sweep`              | DAO    | Returns the vault's sBTC and STX to the rewards treasury, to retire the vault. Clears the batch clock if nothing is left on the Jing market. |
 | `jing-refloor`, `jing-take`, `router-swap-split`, `router-swap-split-dia` | DAO | Manual selling tools. None takes a price. `router-swap-split-dia` is the emergency mode: it needs no Pyth update and is priced from DIA, or from the Jing RFQ's native price if DIA fails. |
-| `set-*`              | DAO    | Changes window, leeway, slippage, chunk size, spread, DIA band, cooldown and Pyth fee budget, each within a hard-coded maximum. |
+| `set-*`              | DAO    | Changes window, leeway, slippage, chunk size, spread, DIA band, cooldown and Pyth fee budget, each within a hard-coded maximum. Every change prints an event. |
 
 **Front-running exposure.** The resting ask fills at the oracle mid and cannot
 be sandwiched. Router sales do touch AMM pools. The floor caps what a sandwich
@@ -585,19 +585,20 @@ That pull request holds the vault's design, audit bounties and review history.
 
 The deployable contracts, their tests and simulations are in the standalone
 repository [citycoins/ccip028](https://github.com/citycoins/ccip028), where
-the pool book and the developer pay were developed. It holds the exact bytes to
-deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy from
-the same address, in this order. The vault comes before the book because the
-book's `clear` calls it. The hashes are those of commit `8fccffd`, merged with
-[citycoins/ccip028#22](https://github.com/citycoins/ccip028/pull/22). Any later
-change to a contract changes its hash.
+the pool book and the developer pay were developed. It holds the exact bytes
+to deploy, pinned by SHA-256 in `tests/source-hashes.json`. All four deploy
+from the same address, `SP28C2FPGX6QXP828163SCNH67965APA2GATSHM1A`, in this
+order. The vault comes before the book because the book's `clear` calls it.
+The hashes are those of commit `4dbc31a`, merged with
+[citycoins/ccip028#24](https://github.com/citycoins/ccip028/pull/24). Any
+later change to a contract changes its hash.
 
 1. `contracts/extensions/ccd015-dev-pay-mia.clar`
-   (SHA-256 `43285f0de1809ee443a94c0d64f367b67bb4ff44b3e07f457ec4f433e5164fec`)
+   (SHA-256 `04b3dd3733f798ffb6542d36fe214735a7c51665ecd2440ad3c43e92c5cf5fc2`)
 2. `contracts/extensions/ccd016-swap-vault-mia-v2.clar`
-   (SHA-256 `d885c176eade6cdf94810d53f1a031aa8367be23a42be70c3c58b6b1a1abf048`)
+   (SHA-256 `ebb88f4e2d65d57b3ff7d26ed219426a1908c098950713c42014d1c658d4050c`)
 3. `contracts/extensions/ccd015-redemption-book-mia-stx.clar`
-   (SHA-256 `a66563d6b4a2ce7450eac4f05ba8fbc3ea2e9cdf8a21a28f7ee1c685732692a6`)
+   (SHA-256 `1ed608076ed17a8830e1b498451b13521fef487590e41e665b480badfcaea094`)
 4. `contracts/proposals/ccip028-activate-mia-fair-redemption.clar`
    (SHA-256 `c18713895a5a14ca12e34c3c058ed6015fff09583b832dbdcf102143dc85f72e`)
 
@@ -609,12 +610,13 @@ four contracts deploy as Clarity 7 (Epoch 4.1, from Bitcoin block 979,500).
 `SP287ZSWRHF9NJEM0RE4SC5E9X6MVQCA8DTTQCC1P` has an older vault, book and
 proposal under the same names. This CCIP does not describe them. That proposal
 already has one of the three signals, and a signal cannot be withdrawn. Approvers
-should check the deployer's address in the call before they signal. Once the
+should check that the address in the call is
+`SP28C2FPGX6QXP828163SCNH67965APA2GATSHM1A` before they signal. Once the
 proposal described here has run, the earlier one fails with `u28001`.
 
 Verification in the repository:
 
-- 150 Clarinet SDK (Clarity test framework) cases on the pinned sources,
+- 153 Clarinet SDK (Clarity test framework) cases on the pinned sources,
   including activation through the real DAO, Direct Execute and rewards
   treasury, with 100% line, branch and function coverage of the book, the vault
   and the developer pay (`npm test`)
@@ -641,13 +643,14 @@ Verification in the repository:
 
   They do not cover execution cost, or whether the vault sells at a good price.
 - Mainnet-fork (stxer) simulations of these sources against the live DAO, Direct
-  Execute, tokens, Jing market and router, on 2026-12-30: 1,822 of 1,829 checks in
+  Execute, tokens, Jing market and router, on 2026-12-31: 1,843 of 1,844 checks in
   23 runs. These include a full activation with simulated signals from three of
   the real approver principals, followed by a vault cycle, the first weekly clear
-  and a claim ([80/80](https://stxer.xyz/simulations/mainnet/bb50fcebddf5bdbf93c6baf0e2514f6a)).
-  In that run the earlier proposal gets its third signal after the activation, and
-  fails. The one failing run (a Zest leg) assumes a state of the live pools that
-  mainnet no longer has; it does not fail on the sources.
+  and a claim ([80/80](https://stxer.xyz/simulations/mainnet/11247ffe7af1147e9d2d22c2e4ace3c9)).
+  That run deploys from the address above. In it, the earlier proposal gets its third
+  signal after the activation, and fails. The one failing check (in the Zest run)
+  assumes a state of a live pool that mainnet no longer has; it does not fail on
+  the sources.
 - Several aibtc audit bounties on the book and vault. Findings and verdicts
   are recorded in citycoins/protocol#92 and in the ccip028 repository. Rounding
   findings in the book's earlier accounting (the product/sum scheme of Liquity's
